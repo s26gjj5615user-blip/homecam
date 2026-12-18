@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>홈캠 모니터 · 내 기기로 보는 홈 CCTV</title>
+<style>
+  :root {
+    --bg: #0b1016;
+    --panel: #121923;
+    --panel2: #1a2330;
+    --line: #26323f;
+    --text: #e7edf3;
+    --muted: #8695a7;
+    --accent: #4fd6c0;
+    --accent2: #6fa8ff;
+    --warn: #f5a623;
+    --danger: #ef5b5b;
+    --sans: -apple-system, "Segoe UI", "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Consolas", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  body { padding: 20px 16px 60px; }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -.2px; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+  .pill { font-size: 12px; color: var(--accent); border: 1px solid rgba(79,214,192,.4); background: rgba(79,214,192,.08); padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+
+  .notice { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent2); border-radius: 6px; padding: 12px 14px; font-size: 13px; color: var(--muted); line-height: 1.6; margin-bottom: 22px; }
+  .notice b { color: var(--text); }
+
+  .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .role-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 24px; cursor: pointer; text-align: left; color: inherit; font: inherit;
+    display: flex; flex-direction: column; gap: 8px; transition: border-color .15s, transform .15s;
+  }
+  .role-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .role-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .role-card .icon { font-size: 28px; }
+  .role-card h2 { margin: 0; font-size: 17px; }
+  .role-card p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+
+  .view { display: none; }
+  .view.show { display: block; }
+  .back { background: none; border: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 0; margin-bottom: 10px; }
+  .back:hover { color: var(--text); }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  .panel + .panel { margin-top: 14px; }
+
+  video { width: 100%; border-radius: 8px; background: #000; display: block; }
+  .cam-preview-wrap { position: relative; }
+  .live-dot { position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,.5); padding: 4px 9px; border-radius: 999px; font-size: 12px; }
+  .live-dot i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .live-dot.on i { background: var(--danger); box-shadow: 0 0 6px var(--danger); animation: pulse 1.4s infinite; }
+  @keyframes pulse { 50% { opacity: .4; } }
+
+  .code-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .code-box { flex: 1; min-width: 140px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .code-box label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .code-box .val { font-family: var(--mono); font-size: 22px; letter-spacing: 1px; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .switch .track { position: absolute; inset: 0; background: var(--line); border-radius: 999px; transition: background .15s; pointer-events: none; }
+  .switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: var(--text); border-radius: 50%; transition: transform .15s; }
+  .switch input:checked ~ .track { background: var(--accent); }
+  .switch input:checked ~ .track::after { transform: translateX(20px); }
+  .switch-label { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+
+  button.btn { font: inherit; cursor: pointer; border: 0; border-radius: 7px; padding: 9px 16px; font-size: 13.5px; background: var(--accent); color: #06231c; font-weight: 600; }
+  button.btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 400; }
+  button.btn.danger { background: var(--danger); color: #2a0808; }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
+  button.btn:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+
+  select, input[type=text] {
+    font: inherit; background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+    border-radius: 7px; padding: 9px 11px; width: 100%;
+  }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; }
+
+  #cameraLog { font-size: 12.5px; color: var(--muted); max-height: 110px; overflow-y: auto; margin-top: 10px; line-height: 1.6; }
+  #cameraLog div.ok { color: var(--accent); }
+  #cameraLog div.warn { color: var(--warn); }
+  #cameraLog div.bad { color: var(--danger); }
+
+  .grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
+  }
+  .slot { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  .slot-form { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .slot-tile { position: relative; }
+  .slot-tile video { aspect-ratio: 4 / 3; object-fit: cover; }
+  .tile-bar { position: absolute; inset: auto 0 0 0; background: linear-gradient(transparent, rgba(0,0,0,.75)); padding: 20px 10px 8px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 12px; }
+  .tile-bar .ts { font-family: var(--mono); }
+  .tile-actions { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--line); }
+  .tile-actions button { flex: 1; }
+  .slot-status { font-size: 12px; color: var(--muted); }
+  .slot-status.err { color: var(--danger); }
+  .slot-status.ok { color: var(--accent); }
+
+  @media (max-width: 680px) {
+    .roles, .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>홈캠 모니터</h1>
+      <div class="sub">내가 가진 기기끼리만 연결하는 간단한 CCTV · 서버에 영상이 저장되지 않아요</div>
+    </div>
+    <span class="pill">기기 간 직접 연결 (P2P)</span>
+  </header>
+
+  <div class="notice">
+    <b>두 기기 모두 본인 소유여야 해요.</b> 카메라 쪽 기기에서 <b>"연결 허용"을 직접 켜야만</b> 다른 기기가 화면을 볼 수 있어요.
+    코드와 PIN은 비밀번호처럼 보관하세요. 꺼두면 누구도 접속할 수 없어요.
+  </div>
+
+  <!-- 역할 선택 -->
+  <div class="view show" id="view-select">
+    <div class="roles">
+      <button class="role-card" id="goCamera">
+        <span class="icon">📷</span>
+        <h2>이 기기를 카메라로 사용</h2>
+        <p>이 기기의 카메라를 켜고, 접속 코드와 PIN을 만들어요. 보여주고 싶을 때만 "연결 허용"을 켜세요.</p>
+      </button>
+      <button class="role-card" id="goMonitor">
+        <span class="icon">🖥️</span>
+        <h2>다른 카메라 보기</h2>
+        <p>카메라 기기에서 받은 코드와 PIN을 입력해서 화면을 확인해요. 최대 4대까지 동시에 볼 수 있어요.</p>
+      </button>
+    </div>
+  </div>
+
+  <!-- 카메라 모드 -->
+  <div class="view" id="view-camera">
+    <button class="back" id="backFromCamera">← 역할 다시 선택</button>
+    <div class="panel">
+      <div class="cam-preview-wrap">
+        <video id="localPreview" autoplay muted playsinline></video>
+        <div class="live-dot" id="liveDot"><i></i><span id="liveDotText">카메라 꺼짐</span></div>
+      </div>
+
+      <div class="code-row">
+        <div class="code-box">
+          <label>접속 코드</label>
+          <div class="val" id="camCode">------</div>
+        </div>
+        <div class="code-box">
+          <label>PIN</label>
+          <div class="val" id="camPin">----</div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="switch-label">
+          <span class="switch"><input type="checkbox" id="allowToggle"><span class="track"></span></span>
+          연결 허용 (끄면 아무도 볼 수 없어요)
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn ghost" id="switchCam">카메라 전환</button>
+          <button class="btn ghost" id="muteMic">마이크 끄기</button>
+        </div>
+      </div>
+
+      <div id="cameraLog"></div>
+    </div>
+  </div>
+
+  <!-- 모니터 모드 -->
+  <div class="view" id="view-monitor">
+    <button class="back" id="backFromMonitor">← 역할 다시 선택</button>
+    <div class="grid" id="monitorGrid"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const views = { select: $("view-select"), camera: $("view-camera"), monitor: $("view-monitor") };
+  function showView(name) {
+    Object.values(views).forEach((v) => v.classList.remove("show"));
+    views[name].classList.add("show");
+  }
+
+  function randCode(len, chars) {
+    const arr = new Uint32Array(len);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, (n) => chars[n % chars.length]).join("");
+  }
+  const CODE_CHARS = "abcdefghijkmnpqrstuvwxyz23456789";
+  const PIN_CHARS = "0123456789";
+
+  /* ================= 카메라 모드 ================= */
+  let camPeer = null, localStream = null, allowOn = false;
+  let camCode = "", camPin = "";
+  const activeConns = {};
+
+  function camLog(text, cls) {
+    const d = document.createElement("div");
+    if (cls) d.className = cls;
+    d.textContent = `[${new Date().toLocaleTimeString("ko-KR")}] ${text}`;
+    $("cameraLog").prepend(d);
+  }
+
+  async function startCamera() {
+    camCode = "cam-" + randCode(6, CODE_CHARS);
+    camPin = randCode(4, PIN_CHARS);
+    $("camCode").textContent = camCode.replace("cam-", "");
+    $("camPin").textContent = camPin;
+
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      $("localPreview").srcObject = localStream;
+      $("liveDot").classList.add("on");
+      $("liveDotText").textContent = "카메라 켜짐";
+      camLog("카메라가 시작되었습니다.", "ok");
+    } catch (e) {
+      camLog("카메라 권한을 허용해야 사용할 수 있어요.", "bad");
+      return;
+    }
+
+    camPeer = new Peer(camCode, { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] } });
+    camPeer.on("open", () => camLog("접속 준비 완료. 코드와 PIN을 보여줄 사람에게 전달하세요."));
+    camPeer.on("error", (e) => camLog("연결 오류: " + e.type, "bad"));
+
+    camPeer.on("connection", (conn) => {
+      conn.on("data", (data) => {
+        if (!data || data.type !== "auth") return;
+        if (!allowOn) {
+          conn.send({ type: "denied", reason: "연결이 꺼져 있어요" });
+          camLog("접속 시도가 있었지만 연결 허용이 꺼져 있어 거절했습니다.", "warn");
+          return;
+        }
+        if (data.pin !== camPin) {
+          conn.send({ type: "denied", reason: "PIN이 올바르지 않아요" });
+          camLog("잘못된 PIN으로 접속 시도가 있었습니다.", "warn");
+          return;
+        }
+        conn.send({ type: "ok" });
+        const call = camPeer.call(conn.peer, localStream);
+        activeConns[conn.peer] = { conn, call };
+        camLog("모니터 기기가 연결되었습니다.", "ok");
+        conn.on("close", () => {
+          delete activeConns[conn.peer];
+          camLog("모니터 기기 연결이 끊어졌습니다.");
+        });
+      });
+    });
+  }
+
+  function stopCamera() {
+    Object.values(activeConns).forEach(({ conn, call }) => { try { call.close(); conn.close(); } catch (e) {} });
+    for (const k in activeConns) delete activeConns[k];
+    if (camPeer) { camPeer.destroy(); camPeer = null; }
+    if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
+    $("liveDot").classList.remove("on");
+    $("liveDotText").textContent = "카메라 꺼짐";
+  }
+
+  $("allowToggle").addEventListener("change", (e) => {
+    allowOn = e.target.checked;
+    camLog(allowOn ? "연결 허용을 켰습니다. 이제 올바른 코드+PIN으로 접속할 수 있어요." : "연결 허용을 껐습니다.", allowOn ? "ok" : "warn");
+  });
+
+  $("muteMic").addEventListener("click", () => {
+    if (!localStream) return;
+    const track = localStream.getAudioTracks()[0];
+    if (!track) return;
+    track.enabled = !track.enabled;
+    $("muteMic").textContent = track.enabled ? "마이크 끄기" : "마이크 켜기";
+  });
+
+  $("switchCam").addEventListener("click", async () => {
+    try {
+      const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+      if (devices.length < 2) { camLog("전환할 다른 카메라가 없어요.", "warn"); return; }
+      const current = localStream.getVideoTracks()[0];
+      const idx = devices.findIndex((d) => d.label === current.label);
+      const next = devices[(idx + 1) % devices.length];
+      const newStream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: next.deviceId } }, audio: true });
+      localStream.getTracks().forEach((t) => t.stop());
+      localStream = newStream;
+      $("localPreview").srcObject = localStream;
+      Object.values(activeConns).forEach(({ call }) => {
+        const sender = call.peerConnection && call.peerConnection.getSenders().find((s) => s.track && s.track.kind === "video");
+        if (sender) sender.replaceTrack(localStream.getVideoTracks()[0]);
+      });
+      camLog("카메라를 전환했습니다.");
+    } catch (e) { camLog("카메라 전환에 실패했습니다.", "bad"); }
+  });
+
+  /* ================= 모니터 모드 ================= */
+  let monPeer = null;
+  const SLOTS = 4;
+  const slotState = Array.from({ length: SLOTS }, () => ({ connected: false, codeTargeting: null }));
+  const monitorGrid = $("monitorGrid");
+
+  function ensureMonitorPeer() {
+    if (monPeer) return;
+    monPeer = new Peer({ config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] } });
+    monPeer.on("call", (call) => {
+      const i = slotState.findIndex((s) => s.codeTargeting === call.peer && !s.connected);
+      if (i === -1) return;
+      call.answer(new MediaStream());
+      call.on("stream", (remoteStream) => {
+        const v = document.getElementById("vid-" + i);
+        v.srcObject = remoteStream;
+        slotState[i].connected = true;
+        slotState[i].call = call;
+        setSlotStatus(i, "연결됨", "ok");
+        renderTileActions(i, true);
+        startClock(i);
+      });
+      call.on("close", () => disconnectSlot(i, "연결이 종료되었습니다."));
+    });
+  }
+
+  function buildSlot(i) {
+    const el = document.createElement("div");
+    el.className = "slot";
+    el.id = "slot-" + i;
+    el.innerHTML = `
+      <div class="slot-form" id="form-${i}">
+        <div class="field"><label>카메라 ${i + 1} 접속 코드</label><input type="text" id="code-${i}" placeholder="예: f8k2qm" autocomplete="off" spellcheck="false"></div>
+        <div class="field"><label>PIN</label><input type="text" id="pin-${i}" placeholder="4자리" autocomplete="off" maxlength="4" inputmode="numeric"></div>
+        <button class="btn" id="connect-${i}">연결하기</button>
+        <div class="slot-status" id="status-${i}"></div>
+      </div>
+      <div class="slot-tile" id="tile-${i}" style="display:none">
+        <video id="vid-${i}" autoplay playsinline></video>
+        <div class="tile-bar"><span>카메라 ${i + 1}</span><span class="ts" id="clock-${i}"></span></div>
+      </div>
+      <div class="tile-actions" id="actions-${i}" style="display:none">
+        <button class="btn ghost" id="snap-${i}">스냅샷 저장</button>
+        <button class="btn danger" id="disc-${i}">연결 끊기</button>
+      </div>`;
+    monitorGrid.appendChild(el);
+    $("connect-" + i).addEventListener("click", () => connectSlot(i));
+  }
+  for (let i = 0; i < SLOTS; i++) buildSlot(i);
+
+  function setSlotStatus(i, text, cls) {
+    const el = $("status-" + i);
+    el.textContent = text;
+    el.className = "slot-status" + (cls ? " " + cls : "");
+  }
+
+  function connectSlot(i) {
+    const code = $("code-" + i).value.trim().toLowerCase();
+    const pin = $("pin-" + i).value.trim();
+    if (!code || !pin) { setSlotStatus(i, "코드와 PIN을 모두 입력하세요.", "err"); return; }
+    ensureMonitorPeer();
+    const fullCode = code.startsWith("cam-") ? code : "cam-" + code;
+    slotState[i].codeTargeting = fullCode;
+    setSlotStatus(i, "연결 시도 중...");
+    const conn = monPeer.connect(fullCode, { reliable: true });
+    slotState[i].conn = conn;
+    conn.on("open", () => conn.send({ type: "auth", pin }));
+    conn.on("data", (data) => {
+      if (data.type === "ok") {
+        setSlotStatus(i, "허용됨, 영상 수신 대기 중...");
+      } else if (data.type === "denied") {
+        setSlotStatus(i, "거절됨: " + data.reason, "err");
+      }
+    });
+    conn.on("error", () => setSlotStatus(i, "연결에 실패했습니다. 코드를 확인하세요.", "err"));
+  }
+
+  function renderTileActions(i, show) {
+    $("form-" + i).style.display = show ? "none" : "flex";
+    $("tile-" + i).style.display = show ? "block" : "none";
+    $("actions-" + i).style.display = show ? "flex" : "none";
+  }
+
+  function startClock(i) {
+    const tick = () => {
+      if (!slotState[i].connected) return;
+      $("clock-" + i).textContent = new Date().toLocaleTimeString("ko-KR");
+      requestAnimationFrame(() => setTimeout(tick, 1000));
+    };
+    tick();
+  }
+
+  function disconnectSlot(i, msg) {
+    const s = slotState[i];
+    if (s.call) { try { s.call.close(); } catch (e) {} }
+    if (s.conn) { try { s.conn.close(); } catch (e) {} }
+    slotState[i] = { connected: false, codeTargeting: null };
+    renderTileActions(i, false);
+    setSlotStatus(i, msg || "", msg ? "err" : "");
+    $("code-" + i).value = "";
+    $("pin-" + i).value = "";
+  }
+
+  monitorGrid.addEventListener("click", (e) => {
+    const snapBtn = e.target.closest("[id^=snap-]");
+    const discBtn = e.target.closest("[id^=disc-]");
+    if (snapBtn) {
+      const i = snapBtn.id.split("-")[1];
+      const video = $("vid-" + i);
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/png");
+      a.download = `홈캠_스냅샷_카메라${+i + 1}_${Date.now()}.png`;
+      a.click();
+    }
+    if (discBtn) {
+      const i = discBtn.id.split("-")[1];
+      disconnectSlot(i);
+    }
+  });
+
+  /* ================= 내비게이션 ================= */
+  $("goCamera").addEventListener("click", () => { showView("camera"); startCamera(); });
+  $("goMonitor").addEventListener("click", () => showView("monitor"));
+  $("backFromCamera").addEventListener("click", () => { stopCamera(); showView("select"); });
+  $("backFromMonitor").addEventListener("click", () => {
+    for (let i = 0; i < SLOTS; i++) disconnectSlot(i);
+    showView("select");
+  });
+  window.addEventListener("beforeunload", stopCamera);
+})();
+</script>
+</body>
+</html>
